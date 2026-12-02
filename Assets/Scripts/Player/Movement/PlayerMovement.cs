@@ -6,6 +6,7 @@ namespace MousePlatformer
     public sealed class PlayerMovement : MonoBehaviour
     {
         private const float GroundInputThreshold = 0.2f;
+        private const int TailSmashMovementLockFrames = 3;
 
         [SerializeField] private PlayerInputReader input;
         [SerializeField] private SimulatedBody2D body;
@@ -15,6 +16,9 @@ namespace MousePlatformer
         [SerializeField] private MouseFacing facing;
         [SerializeField] private PlayerSnakeBoxInteraction snakeBox;
         [SerializeField] private PlayerFlattening flattening;
+        [SerializeField] private AnimationClip tailSmashClip;
+        private double tailSmashEndsAt;
+        public bool IsTailSmashing => tailSmashEndsAt > Time.fixedTimeAsDouble;
         public PlayerFlattening Flattening => flattening;
         public bool IsFlattened => flattening != null && flattening.IsFlattened;
         public PlayerSnakeBoxInteraction SnakeBoxInteraction => snakeBox;
@@ -57,7 +61,7 @@ namespace MousePlatformer
             get
             {
                 if (!isActiveAndEnabled || IsHidden || body == null || input == null || input.GameplayActionsLocked
-                    || IsSliding || Mathf.Abs(input.Horizontal) > 0.1f || Mathf.Abs(input.Vertical) > 0.1f
+                    || IsTailSmashing || IsSliding || Mathf.Abs(input.Horizontal) > 0.1f || Mathf.Abs(input.Vertical) > 0.1f
                     || (digging != null && digging.InputClaimed)) return false;
                 if (IsHangingFromLedge) return true;
                 if (ledgeClimb != null && ledgeClimb.Active) return false;
@@ -73,6 +77,7 @@ namespace MousePlatformer
             cameraControlActive = active;
             if (input != null) input.ConsumeJump();
             if (!active) return;
+            tailSmashEndsAt = 0d;
             if (crateInteraction != null) crateInteraction.Release();
             if (platformRide != null) platformRide.Release();
             CanInteractWithCrates = false;
@@ -117,6 +122,7 @@ namespace MousePlatformer
             body.BeginMovementStep(Time.fixedDeltaTime);
             if (input.IsParalyzed)
             {
+                tailSmashEndsAt = 0d;
                 input.ConsumeJump();
                 Velocity = Vector2.zero;
                 coyoteRemaining = bufferRemaining = ropeLaunchRemaining = 0f;
@@ -127,6 +133,7 @@ namespace MousePlatformer
             }
             if (IsHidden)
             {
+                tailSmashEndsAt = 0d;
                 CanInteractWithCrates = IsMovingOnGround = false;
                 ResetSurfaceMotion();
                 Velocity = snakeBox.Tick(Time.fixedDeltaTime);
@@ -175,6 +182,7 @@ namespace MousePlatformer
                 if (platformRide != null) platformRide.Release();
                 Velocity = new Vector2(Velocity.x, Mathf.Min(Velocity.y, -1f));
             }
+            if (TryTailSmash(tailPressed, inWater, dropThrough)) return;
             if (flattening != null)
             {
                 bool wasFlattened = IsFlattened;
@@ -411,6 +419,42 @@ namespace MousePlatformer
                 && groundInput != 0f && Mathf.Abs(velocity.x) > 0.05f;
             IsSprinting = !IsFlattened && IsMovingOnGround && input.SprintHeld && !input.CrateGrabHeld;
         }
+        private bool TryTailSmash(bool tailPressed, bool inWater, bool dropThrough)
+        {
+            bool active = IsTailSmashing;
+            if (!active && !tailPressed) return false;
+            if (inWater || dropThrough || IsFlattened || input.GameplayActionsLocked || tailSmashClip == null
+                || (ledgeClimb != null && ledgeClimb.Active)
+                || (ladderInteraction != null && ladderInteraction.Attached)
+                || (ropeInteraction != null && ropeInteraction.Attached)
+                || (digging != null && digging.InputClaimed))
+            {
+                tailSmashEndsAt = 0d;
+                return false;
+            }
+
+            body.RefreshGround(followingGround || Velocity.y <= 0f);
+            if (!body.Grounded)
+            {
+                tailSmashEndsAt = 0d;
+                return false;
+            }
+
+            if (!active)
+            {
+                tailSmashEndsAt = Time.fixedTimeAsDouble + tailSmashClip.length;
+                if (crateInteraction != null) crateInteraction.Release();
+            }
+            double movementUnlocksAt = tailSmashEndsAt - tailSmashClip.length
+                + Mathf.Min(tailSmashClip.length, TailSmashMovementLockFrames / Mathf.Max(1f, tailSmashClip.frameRate));
+            if (Time.fixedTimeAsDouble >= movementUnlocksAt) return false;
+
+            ResetSurfaceMotion();
+            Velocity = Vector2.zero;
+            bufferRemaining = coyoteRemaining = ropeLaunchRemaining = 0f;
+            return true;
+        }
+
         private bool TryStartLedgeClimb(bool fromGround, float horizontalVelocity)
         {
             if (IsFlattened) return false;
@@ -443,6 +487,7 @@ namespace MousePlatformer
 
         public void TeleportTo(Vector2 destination)
         {
+            tailSmashEndsAt = 0d;
             if (flattening != null) flattening.ResetPosture();
             if (input != null) input.ConsumeTailPress();
             if (snakeBox != null) snakeBox.Cancel();
@@ -475,6 +520,7 @@ namespace MousePlatformer
 
         private void OnDisable()
         {
+            tailSmashEndsAt = 0d;
             if (snakeBox != null) snakeBox.Cancel();
             IsSprinting = false;
             CanInteractWithCrates = false;

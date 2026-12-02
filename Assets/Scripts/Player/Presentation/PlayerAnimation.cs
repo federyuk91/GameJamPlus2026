@@ -6,7 +6,7 @@ namespace MousePlatformer
     public sealed class PlayerAnimation : MonoBehaviour
     {
         private enum Motion { Idle, Run, Hanging, ClimbUp, LadderClimb, Swimming, Jump, Dig, Push, RopeClimb, PressButton, WallHanging, Shocked,
-            Flattening, FlattenedIdle, FlattenedWalk, StandingUp, Walk, BoxSwimming }
+            Flattening, FlattenedIdle, FlattenedWalk, StandingUp, Walk, BoxSwimming, TailSmash }
 
         [SerializeField] private Animator animator;
         [SerializeField] private PlayerMovement movement;
@@ -104,6 +104,7 @@ namespace MousePlatformer
         private Motion ChooseMotion(bool ledgeActive, bool onLadder, bool inWater, bool climbingRope)
         {
             if (stats != null && stats.IsParalyzed) return Motion.Shocked;
+            if (movement.IsTailSmashing) return Motion.TailSmash;
             PlayerFlattening posture = movement.Flattening;
             if (!inWater && posture != null)
             {

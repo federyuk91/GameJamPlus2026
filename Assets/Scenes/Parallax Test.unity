@@ -7566,6 +7566,7 @@ MonoBehaviour:
   crateInteraction: {fileID: 383234142570875349}
   ropeInteraction: {fileID: 3242974514465802370}
   swimming: {fileID: 812894540211797884}
+  tailSmashClip: {fileID: 7400000, guid: a707eb7278ac2466902d429dd7bcf8dc, type: 2}
   movementSettings:
     moveSpeed: 5
     climbSpeedMultiplier: 0.6

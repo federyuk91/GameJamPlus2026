@@ -931,6 +931,7 @@ MonoBehaviour:
   facing: {fileID: 6712765668103962099}
   snakeBox: {fileID: 9800561001}
   flattening: {fileID: 9800563001}
+  tailSmashClip: {fileID: 7400000, guid: a707eb7278ac2466902d429dd7bcf8dc, type: 2}
   movementSettings:
     moveSpeed: 5
     maxRunSpeed: 6
